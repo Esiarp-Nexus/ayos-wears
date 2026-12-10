@@ -2,8 +2,7 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { ArrowRight, Bell, Package, ShoppingBag, Sparkles } from 'lucide-react'
 import { Photo } from '@/components/Photo'
 import { ProductCard } from '@/components/ProductCard'
-import { announcements, categories, products, storeSettings } from '@/data/fixtures'
-import { formatDate, formatNaira, img } from '@/lib/format'
+import { formatDate, formatNaira, img, srcSet } from '@/lib/format'
 import { useStore } from '@/lib/store'
 import { seo } from '@/lib/seo'
 
@@ -18,7 +17,9 @@ function greeting() {
 }
 
 function ShopHome() {
-  const { customer, cartCount, total, unreadCount, wishlist, notifications } = useStore()
+  const { customer, cartCount, total, unreadCount, wishlist, notifications, products, categories, announcements, storeSettings, catalogueLoading, catalogueError } = useStore()
+  if (catalogueLoading) return <div className="grid min-h-[50vh] place-items-center" role="status" aria-label="Loading boutique"><div className="h-10 w-10 animate-spin rounded-full border-2 border-line border-t-[var(--accent)]" /></div>
+  if (catalogueError) return <div className="glass mx-auto max-w-lg p-6 text-center text-sm text-rose-400">{catalogueError}</div>
   const first = customer?.name.split(' ')[0] ?? ''
   const banner = storeSettings.banner
 
@@ -51,7 +52,7 @@ function ShopHome() {
         <div className="absolute inset-0">
           <img
             src={img(banner.image, { w: 1400, q: 80 })}
-            srcSet={[700, 1000, 1400, 1800].map((w) => `${img(banner.image, { w, q: 80 })} ${w}w`).join(', ')}
+            srcSet={srcSet(banner.image, [700, 1000, 1400, 1800], { q: 80 })}
             sizes="(min-width: 1280px) 1240px, 100vw"
             alt="Couple in coordinated navy agbada and iro and buba from the AYO'S WEARS Owambe Edit"
             fetchPriority="high"

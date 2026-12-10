@@ -2,7 +2,6 @@ import { Link, Outlet, createFileRoute, useNavigate } from '@tanstack/react-rout
 import { useEffect, useRef, useState } from 'react'
 import { Bell, Heart, House, LayoutGrid, LogOut, Megaphone, Package, ShoppingBag, User } from 'lucide-react'
 import { ThemeToggle, Wordmark } from '@/components/Brand'
-import { announcements } from '@/data/fixtures'
 import { formatDate } from '@/lib/format'
 import { useStore } from '@/lib/store'
 
@@ -18,7 +17,7 @@ const nav = [
 ] as const
 
 function ShopLayout() {
-  const { customer, hydrated, cartCount } = useStore()
+  const { customer, hydrated, cartCount, announcements } = useStore()
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -29,7 +28,7 @@ function ShopLayout() {
     <div className="min-h-dvh pb-28 sm:pb-12">
       <div className="border-b border-line bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] px-4 py-2 text-center text-xs font-medium">
         <Megaphone size={13} className="mr-1.5 inline -translate-y-px text-accent" />
-        {announcements[0].text}
+        {announcements[0]?.text || 'Discover the latest AYO’S WEARS collection.'}
       </div>
 
       <header className="sticky top-0 z-50 px-3 pt-3 sm:px-6">
@@ -181,8 +180,9 @@ function ProfileMenu() {
             <Package size={16} /> My orders
           </Link>
           <button
-            onClick={() => {
-              navigate({ to: '/' }).then(signOut)
+            onClick={async () => {
+              await signOut()
+              await navigate({ to: '/' })
             }}
             className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-rose-400 hover:bg-rose-500/10"
           >

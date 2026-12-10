@@ -2,6 +2,9 @@ import { Check, X } from 'lucide-react'
 import { ORDER_FLOW, STATUS_LABEL, type OrderStatus } from '@/data/fixtures'
 
 const tone: Record<OrderStatus, string> = {
+  pending: 'bg-amber-400/15 text-amber-500 ring-amber-400/30',
+  ready_for_delivery: 'bg-cyan-400/15 text-cyan-500 ring-cyan-400/30',
+  shipped: 'bg-blue-400/15 text-blue-400 ring-blue-400/30',
   awaiting_payment: 'bg-amber-400/15 text-amber-500 ring-amber-400/30',
   payment_confirmed: 'bg-sky-400/15 text-sky-400 ring-sky-400/30',
   processing: 'bg-indigo-400/15 text-indigo-400 ring-indigo-400/30',
@@ -27,9 +30,17 @@ export function OrderTimeline({ status }: { status: OrderStatus }) {
       </div>
     )
   }
-  const current = ORDER_FLOW.findIndex((s) => s.key === status)
+  const normalized: OrderStatus =
+    status === 'awaiting_payment' || status === 'payment_confirmed'
+      ? 'pending'
+      : status === 'ready'
+        ? 'ready_for_delivery'
+        : status === 'dispatched'
+          ? 'shipped'
+          : status
+  const current = ORDER_FLOW.findIndex((s) => s.key === normalized)
   return (
-    <ol className="grid grid-cols-6 gap-1" aria-label="Order progress">
+    <ol className="grid grid-cols-5 gap-1" aria-label="Order progress">
       {ORDER_FLOW.map((step, i) => {
         const done = i <= current
         return (

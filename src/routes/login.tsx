@@ -4,6 +4,7 @@ import { ArrowRight, Eye, EyeOff, Loader2 } from 'lucide-react'
 import { AuthShell, Field } from '@/components/AuthShell'
 import { useStore } from '@/lib/store'
 import { seo } from '@/lib/seo'
+import { isPreviewMode, isSupabaseConfigured } from '@/lib/supabase'
 
 type Mode = 'signin' | 'register' | 'forgot'
 
@@ -23,40 +24,62 @@ function CustomerAuth() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [sent, setSent] = useState(false)
-  const { signIn, notify } = useStore()
+  const { signIn, register, resetPassword, notify } = useStore()
   const navigate = useNavigate()
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setError('')
+    setBusy(true)
     const f = new FormData(e.currentTarget)
     const email = String(f.get('email') ?? '').trim()
     const password = String(f.get('password') ?? '')
     if (mode === 'forgot') {
-      if (!email) return setError('Enter the email address on your account.')
+      if (!email) {
+        setBusy(false)
+        return setError('Enter the email address on your account.')
+      }
+      const result = await resetPassword(email)
+      setBusy(false)
+      if (!result.ok) return setError(result.message)
       setSent(true)
       return
     }
-    if (password.length < 8) return setError('Passwords are at least 8 characters.')
+    if (password.length < 8) {
+      setBusy(false)
+      return setError('Passwords are at least 8 characters.')
+    }
     if (mode === 'register') {
       const name = String(f.get('name') ?? '').trim()
       const phone = String(f.get('phone') ?? '').trim()
-      if (name.length < 2) return setError('Please enter your full name.')
-      if (!/^\+?[\d\s-]{10,16}$/.test(phone)) return setError('Enter a valid phone number, e.g. +234 803 123 4567.')
-      setBusy(true)
-      signIn({ name, email, phone })
+      if (name.length < 2) {
+        setBusy(false)
+        return setError('Please enter your full name.')
+      }
+      if (!/^\+?[\d\s-]{10,16}$/.test(phone)) {
+        setBusy(false)
+        return setError('Enter a valid phone number, e.g. +234 803 123 4567.')
+      }
+      const result = await register({ name, email, phone, password })
+      setBusy(false)
+      if (!result.ok) return setError(result.message)
+      if (result.message.startsWith('Check your email')) {
+        setError(result.message)
+        return
+      }
       notify(`Welcome to AYO'S WEARS, ${name.split(' ')[0]}`)
     } else {
-      setBusy(true)
-      signIn({ email })
+      const result = await signIn(email, password)
+      setBusy(false)
+      if (!result.ok) return setError(result.message)
       notify('Signed in')
     }
-    navigate({ to: '/shop' })
+    await navigate({ to: '/shop' })
   }
 
   const titles: Record<Mode, [string, string]> = {
     signin: ['Welcome back', 'Sign in to continue to your boutique.'],
-    register: ['Create your account', 'Join in seconds — no email verification needed.'],
+    register: ['Create your account', 'Create a secure account for your boutique.'],
     forgot: ['Reset your password', "Enter your email and we'll send you a secure reset link."],
   }
 
@@ -89,7 +112,7 @@ function CustomerAuth() {
         {sent && mode === 'forgot' ? (
           <div className="mt-6 space-y-4">
             <p className="rounded-2xl border border-line p-4 text-sm">
-              Reset emails are sent once secure customer accounts go live. You can preview the new-password screen now.
+              Check your email for a secure link to choose a new password.
             </p>
             <Link to="/reset-password" className="btn btn-primary w-full">
               Open reset screen <ArrowRight size={16} />
@@ -151,7 +174,11 @@ function CustomerAuth() {
           </form>
         )}
       </div>
-      <p className="mt-4 px-2 text-center text-xs text-muted">Preview build — your session is kept on this device until secure accounts go live.</p>
+      {!isSupabaseConfigured && (
+        <p className="mt-4 px-2 text-center text-xs text-muted">
+          {isPreviewMode ? 'Preview mode — account details stay on this device.' : 'Secure customer accounts are unavailable until Supabase is configured.'}
+        </p>
+      )}
     </AuthShell>
   )
 }

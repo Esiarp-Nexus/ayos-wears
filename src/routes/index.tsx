@@ -1,7 +1,7 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { ArrowRight, ShieldCheck, ShoppingBag } from 'lucide-react'
 import { ThemeToggle } from '@/components/Brand'
-import { img } from '@/lib/format'
+import { img, srcSet } from '@/lib/format'
 import { SITE_URL, seo } from '@/lib/seo'
 
 export const Route = createFileRoute('/')({
@@ -14,10 +14,10 @@ export const Route = createFileRoute('/')({
     })
     return {
       ...base,
-      meta: [
-        ...base.meta,
+      scripts: [
         {
-          'script:ld+json': {
+          type: 'application/ld+json',
+          children: JSON.stringify({
             '@context': 'https://schema.org',
             '@type': 'ClothingStore',
             name: "AYO'S WEARS",
@@ -25,7 +25,7 @@ export const Route = createFileRoute('/')({
             image: `${SITE_URL}/img/hero.png`,
             description: 'Premium bespoke Nigerian fashion for men and women.',
             currenciesAccepted: 'NGN',
-          },
+          }),
         },
       ],
     }
@@ -40,7 +40,7 @@ function Entry() {
       <div className="absolute inset-0 -z-10" aria-hidden="true">
         <img
           src={img('/img/hero.png', { w: 1600, q: 80 })}
-          srcSet={[800, 1200, 1600, 2000].map((w) => `${img('/img/hero.png', { w, q: 80 })} ${w}w`).join(', ')}
+          srcSet={srcSet('/img/hero.png', [800, 1200, 1600, 2000], { q: 80 })}
           sizes="100vw"
           alt=""
           fetchPriority="high"

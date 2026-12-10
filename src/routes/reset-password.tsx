@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { CircleCheck } from 'lucide-react'
 import { AuthShell, Field } from '@/components/AuthShell'
 import { seo } from '@/lib/seo'
+import { useStore } from '@/lib/store'
 
 export const Route = createFileRoute('/reset-password')({
   head: () => seo({ title: 'Set a new password', description: "Choose a new password for your AYO'S WEARS account.", path: '/reset-password', noindex: true }),
@@ -12,14 +13,20 @@ export const Route = createFileRoute('/reset-password')({
 function ResetPassword() {
   const [error, setError] = useState('')
   const [done, setDone] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const { updatePassword } = useStore()
 
-  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
     const pw = String(f.get('password'))
     if (pw.length < 8) return setError('Use at least 8 characters.')
     if (pw !== String(f.get('confirm'))) return setError('The passwords do not match.')
     setError('')
+    setBusy(true)
+    const result = await updatePassword(pw)
+    setBusy(false)
+    if (!result.ok) return setError(result.message)
     setDone(true)
   }
 
@@ -45,7 +52,7 @@ function ResetPassword() {
                 {error}
               </p>
             )}
-            <button className="btn btn-primary w-full">Update password</button>
+            <button className="btn btn-primary w-full" disabled={busy}>Update password</button>
           </form>
         )}
       </div>

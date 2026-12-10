@@ -2,14 +2,13 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { Search, SlidersHorizontal, X } from 'lucide-react'
 import { ProductCard } from '@/components/ProductCard'
-import { categories, products, type Collection } from '@/data/fixtures'
+import type { Collection } from '@/data/fixtures'
 import { formatNaira } from '@/lib/format'
 import { seo } from '@/lib/seo'
+import { useStore } from '@/lib/store'
 
 type Sort = 'newest' | 'price-asc' | 'price-desc'
 type CatalogueSearch = { q?: string; collection?: Collection; cat?: string; sort?: Sort; max?: number }
-
-const PRICE_CEILING = Math.ceil(Math.max(...products.map((p) => p.price)) / 10000) * 10000
 
 export const Route = createFileRoute('/shop/catalogue')({
   validateSearch: (s: Record<string, unknown>): CatalogueSearch => ({
@@ -24,6 +23,8 @@ export const Route = createFileRoute('/shop/catalogue')({
 })
 
 function Catalogue() {
+  const { categories, products, catalogueLoading, catalogueError } = useStore()
+  const priceCeiling = Math.max(20_000, Math.ceil(Math.max(0, ...products.map((product) => product.price)) / 10_000) * 10_000)
   const search = Route.useSearch()
   const navigate = useNavigate({ from: '/shop/catalogue' })
   const [showFilters, setShowFilters] = useState(false)
@@ -32,18 +33,18 @@ function Catalogue() {
 
   const activeCat = categories.find((c) => c.slug === search.cat)
   const collection = activeCat?.collection ?? search.collection
-  const max = search.max ?? PRICE_CEILING
+  const max = search.max ?? priceCeiling
   const sort = search.sort ?? 'newest'
 
   const results = useMemo(() => {
     const term = (search.q ?? '').toLowerCase()
     return products
       .filter((p) => {
-        const c = categories.find((x) => x.id === p.categoryId)!
+        const c = categories.find((x) => x.id === p.categoryId)
         if (activeCat && p.categoryId !== activeCat.id) return false
-        if (!activeCat && collection && c.collection !== collection) return false
+        if (!activeCat && collection && c?.collection !== collection) return false
         if (p.price > max) return false
-        if (term && !`${p.name} ${p.description} ${c.name}`.toLowerCase().includes(term)) return false
+        if (term && !`${p.name} ${p.description} ${c?.name ?? ''}`.toLowerCase().includes(term)) return false
         return true
       })
       .sort((a, b) => (sort === 'price-asc' ? a.price - b.price : sort === 'price-desc' ? b.price - a.price : b.createdAt.localeCompare(a.createdAt)))
@@ -51,6 +52,9 @@ function Catalogue() {
 
   const visibleCats = categories.filter((c) => !collection || c.collection === collection)
   const filtersActive = !!(search.q || search.collection || search.cat || search.max)
+
+  if (catalogueLoading) return <div className="grid min-h-64 place-items-center" role="status" aria-label="Loading catalogue"><div className="h-10 w-10 animate-spin rounded-full border-2 border-line border-t-[var(--accent)]" /></div>
+  if (catalogueError) return <div role="alert" className="glass mx-auto max-w-lg p-6 text-center text-sm text-rose-400">{catalogueError}</div>
 
   return (
     <div>
@@ -116,10 +120,10 @@ function Catalogue() {
                 id="max"
                 type="range"
                 min={20000}
-                max={PRICE_CEILING}
+                max={priceCeiling}
                 step={5000}
                 value={max}
-                onChange={(e) => set({ max: Number(e.target.value) >= PRICE_CEILING ? undefined : Number(e.target.value) })}
+                onChange={(e) => set({ max: Number(e.target.value) >= priceCeiling ? undefined : Number(e.target.value) })}
                 className="w-full accent-[var(--accent)]"
               />
             </div>

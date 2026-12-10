@@ -1,11 +1,8 @@
 /**
- * STUB DATA — the single source of preview content for the storefront and admin.
+ * PREVIEW FIXTURES — used for local development without Supabase configuration.
  *
- * Every export here mirrors a Supabase table planned in PLAN.md (categories,
- * products, product_images, store_settings, announcements, notifications,
- * orders, order_items, payments, profiles). A later milestone replaces these
- * constants with live queries; components only import from `@/data/fixtures`
- * through the accessors at the bottom of this file, so the swap is local.
+ * The shapes mirror the Supabase tables used by the live storefront. Production
+ * data is loaded through the Supabase-backed store and order accessors.
  */
 
 export type Collection = 'men' | 'women'
@@ -38,6 +35,9 @@ export interface Product {
 }
 
 export type OrderStatus =
+  | 'pending'
+  | 'ready_for_delivery'
+  | 'shipped'
   | 'awaiting_payment'
   | 'payment_confirmed'
   | 'processing'
@@ -47,16 +47,19 @@ export type OrderStatus =
   | 'cancelled'
 
 export const ORDER_FLOW: Array<{ key: OrderStatus; label: string }> = [
-  { key: 'awaiting_payment', label: 'Awaiting Payment' },
-  { key: 'payment_confirmed', label: 'Payment Confirmed' },
+  { key: 'pending', label: 'Pending' },
   { key: 'processing', label: 'Processing' },
-  { key: 'ready', label: 'Ready' },
-  { key: 'dispatched', label: 'Dispatched' },
+  { key: 'ready_for_delivery', label: 'Ready for Delivery' },
+  { key: 'shipped', label: 'Shipped' },
   { key: 'delivered', label: 'Delivered' },
 ]
 
 export const STATUS_LABEL: Record<OrderStatus, string> = {
   ...Object.fromEntries(ORDER_FLOW.map((s) => [s.key, s.label])),
+  awaiting_payment: 'Pending',
+  payment_confirmed: 'Pending',
+  ready: 'Ready for Delivery',
+  dispatched: 'Shipped',
   cancelled: 'Cancelled',
 } as Record<OrderStatus, string>
 
@@ -86,6 +89,11 @@ export interface Notification {
   kind: 'payment' | 'order' | 'announcement'
 }
 
+export interface Announcement {
+  id: string
+  text: string
+}
+
 export const storeSettings = {
   storeName: "AYO'S WEARS",
   tagline: 'Bespoke Nigerian elegance, tailored to you.',
@@ -94,6 +102,12 @@ export const storeSettings = {
   deliveryFee: 3500,
   contactEmail: '',
   contactPhone: '',
+  manualPayment: {
+    bankName: '',
+    accountName: '',
+    accountNumber: '',
+    instructions: 'Transfer the exact order total, then submit your payment proof for verification.',
+  },
   banner: {
     eyebrow: 'The Owambe Edit · 2026',
     headline: 'Dressed for every celebration.',
@@ -104,7 +118,7 @@ export const storeSettings = {
   },
 }
 
-export const announcements = [
+export const announcements: Announcement[] = [
   { id: 'a1', text: 'Festive season orders close 15 December — submit measurements early for guaranteed delivery.' },
   { id: 'a2', text: 'Free alterations on every bespoke agbada for the first fitting.' },
 ]

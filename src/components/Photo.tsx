@@ -1,4 +1,4 @@
-import { img } from '@/lib/format'
+import { img, srcSet } from '@/lib/format'
 
 /** Responsive, CDN-optimised photograph. `ratio` is width/height of the rendered crop. */
 export function Photo({
@@ -20,9 +20,7 @@ export function Photo({
   className?: string
   priority?: boolean
 }) {
-  const set = widths
-    .map((w) => `${img(src, { w, h: Math.round(w / ratio), fit: 'cover', position })} ${w}w`)
-    .join(', ')
+  const set = srcSet(src, widths, { h: Math.round(widths[0] / ratio), fit: 'cover', position })
   const base = widths[widths.length - 1]
   return (
     <img
@@ -33,6 +31,7 @@ export function Photo({
       loading={priority ? 'eager' : 'lazy'}
       fetchPriority={priority ? 'high' : 'auto'}
       decoding="async"
+      style={{ objectPosition: position === 'top' ? 'center top' : position === 'bottom' ? 'center bottom' : 'center' }}
       className={`h-full w-full object-cover ${className}`}
     />
   )
