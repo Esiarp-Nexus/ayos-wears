@@ -19,16 +19,16 @@
 - Added ordered Supabase migrations, Storage policies, Nitro/Vercel build configuration, `.env.example` and deployment documentation.
 - Migrated responsive image URLs away from Netlify's image CDN, using Supabase Storage transformations for stored product images and original URLs for other assets. Updated SEO origins, and made robots.txt/sitemap.xml request-aware for deployment previews.
 - Audited the migration sequence: the final migration now includes explicit grants, profile column-level updates, common query/FK indexes, and payment-specific proof upload paths. Instructions for applying a fresh schema from the Dashboard are in README.md.
-- Verified `pnpm install --frozen-lockfile`, `pnpm typecheck` and `pnpm build` in the current environment. No deployment was performed.
+- Verified the strict TypeScript check, the Vercel production build, and production route smoke tests. Commits `cacf6ae` and `69e4650` were pushed to `main`; Vercel reported success and `https://ayos-wears.vercel.app` serves the deployed build with the correct canonical origin.
 
-## Still required before production
+## Still required for complete production verification
 
-1. Apply all four migrations to the real Supabase project and verify them against that project's PostgreSQL/Auth/Storage configuration; no project credentials were available here.
-2. Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in local/Vercel environments. Set Vercel Production `VITE_SITE_URL=https://ayos-wears.vercel.app`. Create or verify `praisejahayodeji@gmail.com`; the administrator migration grants primary access only after email verification.
+1. Compare all four migrations with the live Supabase schema and migration history; apply only migrations confirmed missing. No migration was created for these application changes.
+2. Confirm `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the relevant Vercel environments. Set Vercel Production `VITE_SITE_URL=https://ayos-wears.vercel.app` to keep deployment settings aligned. Create or verify `praisejahayodeji@gmail.com`; the administrator migration grants primary access only after email verification.
 3. Configure Auth site/redirect URLs, email confirmation policy, real categories/products, delivery fee and bank-transfer account details.
 4. If desired, configure Resend and/or WhatsApp Cloud API credentials; WhatsApp also needs a valid recipient and approved four-placeholder template. These providers were not connected or tested.
 5. Complete authenticated end-to-end testing against configured services, including customer/admin authorization, payment-proof storage, provider delivery and mobile/keyboard flows. No credentials or live database were available for these checks.
-6. Confirm the new canonical domain is assigned to this Vercel project and deployed, then configure the old host to redirect only after the new host is verified. This workspace has no linked Vercel project metadata or Vercel credentials; the requested host responds with this brand's site, but project ownership/alias assignment cannot be confirmed here.
+6. Configure the old host to redirect to the verified new hostname. The old host currently redirects to Vercel SSO; Vercel domain settings were not directly accessible, although the requested hostname now serves the successful production deployment.
 7. Notification provider delivery history is not persisted or shown in the admin UI.
 8. An Auth user with payment-backed orders cannot currently be deleted because the payment-to-order foreign key restricts the cascade. Decide customer data retention/erasure before adding account deletion.
 
@@ -38,4 +38,4 @@ See [.env.example](.env.example). Supabase public URL/anon key are browser build
 
 ## Deployment
 
-Vercel hosts the TanStack Start app through Nitro's Vercel preset: `NITRO_PRESET=vercel pnpm build` produces the Vercel Build Output API directory. The Vercel project should use Node 24 and that build command. Netlify configuration and function files remain in the repository for the legacy environment. No database migration was created for these application changes. Production deployment, Supabase Dashboard updates, and Vercel domain ownership/alias verification still require the connected service configuration.
+Vercel hosts the TanStack Start app through Nitro's Vercel preset: `NITRO_PRESET=vercel pnpm build` produces the Vercel Build Output API directory. The Vercel project should use Node 24 and that build command. The latest commit is `69e4650`; its Vercel check succeeded, and the production homepage and authentication callback returned HTTP 200 with the expected canonical hostname. Netlify configuration and function files remain for the legacy environment. No database migration was created. Supabase configuration and authenticated end-to-end checks remain outstanding.
