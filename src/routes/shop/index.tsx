@@ -36,7 +36,7 @@ function ShopHome() {
         <div>
           <p className="eyebrow">{greeting()}</p>
           <h1 className="display mt-2 text-5xl sm:text-6xl">
-            Welcome, <span className="italic text-accent">{first}</span>.
+            {customer ? <>Welcome, <span className="italic text-accent">{first}</span>.</> : <>Welcome to <span className="italic text-accent">AYO&rsquo;S WEARS.</span></>}
           </h1>
           <p className="mt-2 max-w-md text-muted">Your private fitting room is ready — new pieces arrived this week.</p>
         </div>

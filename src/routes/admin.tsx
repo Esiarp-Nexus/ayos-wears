@@ -1,6 +1,6 @@
 import { Link, Outlet, createFileRoute, useLocation, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { BarChart3, Boxes, CreditCard, LayoutGrid, LogOut, Package, Settings, ShieldCheck, Users } from 'lucide-react'
+import { BarChart3, Boxes, CreditCard, Eye, LayoutGrid, LogOut, Package, Settings, ShieldCheck, Users } from 'lucide-react'
 import { ThemeToggle, Wordmark } from '@/components/Brand'
 import { getSupabaseClient, isPreviewMode, isSupabaseConfigured } from '@/lib/supabase'
 import { seo } from '@/lib/seo'
@@ -26,6 +26,7 @@ function AdminLayout() {
   const navigate = useNavigate()
   const [authorized, setAuthorized] = useState(isPreviewMode)
   const [checking, setChecking] = useState(isSupabaseConfigured)
+  const [authError, setAuthError] = useState('')
 
   useEffect(() => {
     if (location.pathname === '/admin/login') return
@@ -43,28 +44,71 @@ function AdminLayout() {
     }
 
     let active = true
-    supabase.auth.getSession().then(async ({ data }) => {
-      const session = data.session
+    let verification = 0
+    const verify = async (session: Awaited<ReturnType<typeof supabase.auth.getSession>>['data']['session'] | null) => {
+      const currentVerification = ++verification
+      setChecking(true)
+      setAuthError('')
       if (!session) {
-        if (active) await navigate({ to: '/admin/login', replace: true })
+        if (!active || currentVerification !== verification) return
+        setAuthorized(false)
+        setChecking(false)
+        await navigate({ to: '/admin/login', replace: true })
         return
       }
-      const { data: profile } = await supabase
+      const { data: userData, error: userError } = await supabase.auth.getUser(session.access_token)
+      if (!active || currentVerification !== verification) return
+      if (userError || userData.user?.id !== session.user.id) {
+        setAuthorized(false)
+        setChecking(false)
+        setAuthError('Administrator access could not be verified. Check your connection and try again.')
+        return
+      }
+      const { data: profile, error: profileError } = await supabase
         .from('profiles')
         .select('role')
         .eq('id', session.user.id)
         .maybeSingle()
-      if (!active) return
+      if (!active || currentVerification !== verification) return
+      if (profileError) {
+        setAuthorized(false)
+        setChecking(false)
+        setAuthError('Administrator access could not be verified. Check your connection and try again.')
+        console.error('Failed to verify administrator role:', profileError)
+        return
+      }
       if (profile?.role !== 'administrator') {
-        await supabase.auth.signOut()
+        setAuthorized(false)
+        setChecking(false)
         await navigate({ to: '/admin/login', replace: true })
       } else {
         setAuthorized(true)
         setChecking(false)
       }
+    }
+
+    const checkCurrentSession = async () => {
+      const { data, error } = await supabase.auth.getSession()
+      if (!active) return
+      if (error) {
+        setAuthorized(false)
+        setChecking(false)
+        setAuthError('Administrator access could not be verified. Check your connection and try again.')
+        console.error('Failed to read administrator session:', error)
+        return
+      }
+      await verify(data.session)
+    }
+
+    void checkCurrentSession()
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setTimeout(() => {
+        if (active) void verify(session)
+      }, 0)
     })
     return () => {
       active = false
+      authListener.subscription.unsubscribe()
     }
   }, [location.pathname, navigate])
 
@@ -72,7 +116,7 @@ function AdminLayout() {
   if (checking) {
     return <div className="grid min-h-dvh place-items-center" role="status" aria-label="Checking administrator access"><div className="h-10 w-10 animate-spin rounded-full border-2 border-line border-t-[var(--accent)]" /></div>
   }
-  if (!authorized) return <div className="grid min-h-dvh place-items-center"><Link to="/admin/login" className="btn btn-primary">Administrator sign in</Link></div>
+  if (!authorized) return <div className="grid min-h-dvh place-items-center p-6"><div className="text-center">{authError && <p role="alert" className="mb-4 max-w-md text-sm text-rose-400">{authError}</p>}<Link to="/admin/login" className="btn btn-primary">Administrator sign in</Link></div></div>
 
   async function signOut() {
     const supabase = getSupabaseClient()
@@ -90,13 +134,16 @@ function AdminLayout() {
               <item.icon size={17} /> {item.label}
             </Link>
           ))}
+          <Link to="/shop" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-muted hover:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] hover:text-ink">
+            <Eye size={17} /> Storefront Preview
+          </Link>
         </nav>
         <button type="button" className="mt-auto flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-rose-400 hover:bg-rose-500/10" onClick={signOut}><LogOut size={17} /> Sign out</button>
       </aside>
       <div className="min-w-0 p-4 sm:p-6 lg:p-8">
         <header className="mb-6 flex items-center justify-between lg:hidden">
           <Wordmark size="sm" to="/admin" />
-          <ThemeToggle />
+          <div className="flex items-center gap-2"><Link to="/shop" className="btn btn-glass !min-h-10 !px-3 text-xs"><Eye size={15} /> Preview</Link><ThemeToggle /></div>
         </header>
         <main className="mx-auto max-w-7xl"><Outlet /></main>
       </div>

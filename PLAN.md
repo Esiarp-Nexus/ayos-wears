@@ -9,6 +9,11 @@
 - Added server-side order creation; current database prices and delivery fee determine the persisted totals.
 - Added manual bank-transfer references and private proof uploads, administrator verification/rejection, signed proof viewing and payment/order status updates.
 - Added administrator authentication/role checks, protected admin pages, live sales/order/customer data, catalogue/category operations, product availability/image upload, order status management and store settings.
+- Fixed an administrator session race: the shared customer store previously signed out authenticated users whose role was not `customer`, which also signed administrators out during dashboard navigation. Administrator sessions are now retained, revalidated with Supabase Auth and profile roles, and observed for auth-state changes.
+- Added a session-preserving Storefront Preview for the live customer homepage, catalogue and product details; admin product/category saves refresh the current preview and other open tabs.
+- Replaced prompt-only product/category controls with editors for full product details, category assignment, availability/featured flags, category edits, confirmations, image previews, multiple product images and Supabase Storage uploads. Existing image objects are retained when a product/category/image is removed or replaced.
+- Added a same-origin authentication callback for email verification and password recovery. Auth emails use the configured canonical origin; Vercel production builds default to `https://ayos-wears.vercel.app`, local development defaults to localhost, and preview builds use their preview hostname.
+- Kept dashboard metrics based on live `orders` and `profiles` records; the administrator sign-out race was the identified cause of the authorization-sensitive failures. Query failures now include diagnostic details in browser/server logs.
 - Added secure administrator invitations and revocation, with verified-email activation, protected primary administrator access, database role controls and server-side authorization.
 - Added optional Resend and WhatsApp Cloud API order notifications. Provider status is reported honestly; credentials remain server-side.
 - Added ordered Supabase migrations, Storage policies, Nitro/Vercel build configuration, `.env.example` and deployment documentation.
@@ -19,17 +24,18 @@
 ## Still required before production
 
 1. Apply all four migrations to the real Supabase project and verify them against that project's PostgreSQL/Auth/Storage configuration; no project credentials were available here.
-2. Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in local/Vercel environments. Set `VITE_SITE_URL` for the production canonical origin when needed. Create or verify `praisejahayodeji@gmail.com`; the administrator migration grants primary access only after email verification.
+2. Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in local/Vercel environments. Set Vercel Production `VITE_SITE_URL=https://ayos-wears.vercel.app`. Create or verify `praisejahayodeji@gmail.com`; the administrator migration grants primary access only after email verification.
 3. Configure Auth site/redirect URLs, email confirmation policy, real categories/products, delivery fee and bank-transfer account details.
 4. If desired, configure Resend and/or WhatsApp Cloud API credentials; WhatsApp also needs a valid recipient and approved four-placeholder template. These providers were not connected or tested.
 5. Complete authenticated end-to-end testing against configured services, including customer/admin authorization, payment-proof storage, provider delivery and mobile/keyboard flows. No credentials or live database were available for these checks.
-6. The current administrator product editor changes product name/price and availability, creates/deletes products, and uploads photographs; editing every product field or removing individual photographs is not yet surfaced. Category creation/deletion is available. Notification provider delivery history is not persisted or shown in the admin UI.
-7. An Auth user with payment-backed orders cannot currently be deleted because the payment-to-order foreign key restricts the cascade. Decide customer data retention/erasure before adding account deletion.
+6. Confirm the new canonical domain is assigned to this Vercel project and deployed, then configure the old host to redirect only after the new host is verified. This workspace has no linked Vercel project metadata or Vercel credentials; the requested host responds with this brand's site, but project ownership/alias assignment cannot be confirmed here.
+7. Notification provider delivery history is not persisted or shown in the admin UI.
+8. An Auth user with payment-backed orders cannot currently be deleted because the payment-to-order foreign key restricts the cascade. Decide customer data retention/erasure before adding account deletion.
 
 ## Environment variables
 
-See [.env.example](.env.example). Supabase public URL/anon key are browser build variables; the Supabase service-role key and optional Resend/WhatsApp credentials are server-only. Never prefix secrets with `VITE_`.
+See [.env.example](.env.example). Supabase public URL/anon key are browser build variables; the Supabase service-role key and optional Resend/WhatsApp credentials are server-only. Set `VITE_SITE_URL=https://ayos-wears.vercel.app` in Vercel Production. Never prefix secrets with `VITE_`.
 
 ## Deployment
 
-Vercel hosts the TanStack Start app through Nitro's Vercel preset: `NITRO_PRESET=vercel pnpm build` produces the Vercel Build Output API directory. The Vercel project should use Node 24 and that build command. Netlify configuration and function files remain in the repository for the legacy environment. Production deployment and cutover remain explicit operator actions and have not been performed.
+Vercel hosts the TanStack Start app through Nitro's Vercel preset: `NITRO_PRESET=vercel pnpm build` produces the Vercel Build Output API directory. The Vercel project should use Node 24 and that build command. Netlify configuration and function files remain in the repository for the legacy environment. No database migration was created for these application changes. Production deployment, Supabase Dashboard updates, and Vercel domain ownership/alias verification still require the connected service configuration.

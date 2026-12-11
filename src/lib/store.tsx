@@ -12,6 +12,7 @@ import {
   type Product,
 } from '@/data/fixtures'
 import { getSupabaseClient, isPreviewMode, isSupabaseConfigured } from '@/lib/supabase'
+import { authRedirectUrl } from '@/lib/seo'
 
 export interface CartLine {
   key: string
@@ -58,11 +59,13 @@ const emptyLiveSettings = {
 type Toast = { id: number; message: string; tone: 'success' | 'info' | 'error' }
 
 interface StoreValue extends PersistedState {
+  isAdministrator: boolean
   hydrated: boolean
   catalogueLoading: boolean
   catalogueError: string
   notificationsLoading: boolean
   notificationsError: string
+  refreshStorefront: () => Promise<void>
   products: Product[]
   categories: Category[]
   announcements: Announcement[]
@@ -94,8 +97,83 @@ const StoreContext = createContext<StoreValue | null>(null)
 
 const lineKey = (productId: string, size?: string, style?: string) => [productId, size ?? '', style ?? ''].join('|')
 
+async function loadStorefront() {
+  const supabase = getSupabaseClient()
+  if (!supabase) throw new Error('Supabase is unavailable.')
+
+  const [categoryResult, productResult, settingsResult, announcementResult] = await Promise.all([
+    supabase.from('categories').select('id, slug, name, collection, image, blurb').order('name'),
+    supabase.from('products').select('id, slug, name, category_id, price, description, details, sizes, styles, available, featured, new_arrival, popular, created_at, product_images(path, sort_order)').order('created_at', { ascending: false }),
+    supabase.from('store_settings').select('*').eq('id', 1).maybeSingle(),
+    supabase.from('announcements').select('id, text').eq('published', true).order('created_at', { ascending: false }),
+  ])
+  const error = categoryResult.error || productResult.error || settingsResult.error || announcementResult.error
+  if (error) throw error
+
+  const mappedCategories: Category[] = (categoryResult.data || []).map((row) => ({
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    collection: row.collection as Category['collection'],
+    image: row.image || '/img/hero.png',
+    blurb: row.blurb || '',
+  }))
+  const mappedProducts: Product[] = (productResult.data || []).map((row) => {
+    const images = (row.product_images as Array<{ path: string; sort_order: number }> | null) || []
+    const mappedImages = [...images]
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map((image) => supabase.storage.from('product-images').getPublicUrl(image.path).data.publicUrl)
+      .filter(Boolean)
+    return {
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      categoryId: row.category_id || '',
+      price: row.price,
+      images: mappedImages.length ? mappedImages : ['/img/hero.png'],
+      description: row.description || '',
+      details: row.details || [],
+      sizes: row.sizes || [],
+      styles: row.styles || [],
+      available: row.available,
+      featured: row.featured,
+      newArrival: row.new_arrival,
+      popular: row.popular,
+      createdAt: row.created_at,
+    }
+  })
+
+  let mappedSettings = emptyLiveSettings
+  if (settingsResult.data) {
+    const manual = settingsResult.data.manual_bank as { bankName?: string; accountName?: string; accountNumber?: string } | null
+    mappedSettings = {
+      ...emptyLiveSettings,
+      storeName: settingsResult.data.store_name || emptyLiveSettings.storeName,
+      whatsappNumber: settingsResult.data.whatsapp_number || '',
+      deliveryFee: settingsResult.data.delivery_fee ?? emptyLiveSettings.deliveryFee,
+      contactEmail: settingsResult.data.contact_email || '',
+      contactPhone: settingsResult.data.contact_phone || '',
+      banner: { ...emptyLiveSettings.banner, ...(settingsResult.data.banner as Partial<typeof emptyLiveSettings.banner>) },
+      manualPayment: {
+        ...emptyLiveSettings.manualPayment,
+        bankName: manual?.bankName || '',
+        accountName: manual?.accountName || '',
+        accountNumber: manual?.accountNumber || '',
+      },
+    }
+  }
+
+  return {
+    categories: mappedCategories,
+    products: mappedProducts,
+    announcements: (announcementResult.data || []).map((row) => ({ id: row.id, text: row.text })),
+    storeSettings: mappedSettings,
+  }
+}
+
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<PersistedState>(EMPTY)
+  const [isAdministrator, setIsAdministrator] = useState(false)
   const [hydrated, setHydrated] = useState(false)
   const [toasts, setToasts] = useState<Toast[]>([])
   const [catalogueLoading, setCatalogueLoading] = useState(isSupabaseConfigured)
@@ -108,6 +186,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [notificationsLoading, setNotificationsLoading] = useState(isSupabaseConfigured)
   const [notificationsError, setNotificationsError] = useState('')
   const toastId = useRef(0)
+
+  const refreshStorefront = useCallback(async () => {
+    if (!isSupabaseConfigured) return
+    setCatalogueLoading(true)
+    try {
+      const storefront = await loadStorefront()
+      setCategories(storefront.categories)
+      setProducts(storefront.products)
+      setAnnouncements(storefront.announcements)
+      setStoreSettings(storefront.storeSettings)
+      setCatalogueError('')
+    } catch (error) {
+      console.error('Failed to load storefront data:', error)
+      setCatalogueError('Storefront data could not be loaded. Please try again later.')
+    } finally {
+      setCatalogueLoading(false)
+    }
+  }, [])
 
   // Load persisted preview state, then replace it with the authenticated
   // Supabase session and profile when Supabase is configured.
@@ -133,90 +229,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    setCatalogueLoading(true)
-    void (async () => {
-      try {
-        const [categoryResult, productResult, settingsResult, announcementResult] = await Promise.all([
-          supabase.from('categories').select('id, slug, name, collection, image, blurb').order('name'),
-          supabase.from('products').select('id, slug, name, category_id, price, description, details, sizes, styles, available, featured, new_arrival, popular, created_at, product_images(path, sort_order)').order('created_at', { ascending: false }),
-          supabase.from('store_settings').select('*').eq('id', 1).maybeSingle(),
-          supabase.from('announcements').select('id, text').eq('published', true).order('created_at', { ascending: false }),
-        ])
-        if (!active) return
-        const loadError = categoryResult.error || productResult.error || settingsResult.error || announcementResult.error
-        if (loadError) {
-          setCatalogueError('Storefront data could not be loaded. Please try again later.')
-          setCatalogueLoading(false)
-          return
-        }
-
-        const mappedCategories: Category[] = (categoryResult.data || []).map((row) => ({
-          id: row.id,
-          slug: row.slug,
-          name: row.name,
-          collection: row.collection as Category['collection'],
-          image: row.image || '/img/hero.png',
-          blurb: row.blurb || '',
-        }))
-        const mappedProducts: Product[] = (productResult.data || []).map((row) => {
-          const images = (row.product_images as Array<{ path: string; sort_order: number }> | null) || []
-          const mappedImages = [...images]
-            .sort((a, b) => a.sort_order - b.sort_order)
-            .map((image) => supabase.storage.from('product-images').getPublicUrl(image.path).data.publicUrl)
-            .filter(Boolean)
-          return {
-            id: row.id,
-            slug: row.slug,
-            name: row.name,
-            categoryId: row.category_id || '',
-            price: row.price,
-            images: mappedImages.length ? mappedImages : ['/img/hero.png'],
-            description: row.description || '',
-            details: row.details || [],
-            sizes: row.sizes || [],
-            styles: row.styles || [],
-            available: row.available,
-            featured: row.featured,
-            newArrival: row.new_arrival,
-            popular: row.popular,
-            createdAt: row.created_at,
-          }
-        })
-        setCategories(mappedCategories)
-        setProducts(mappedProducts)
-        setAnnouncements((announcementResult.data || []).map((row) => ({ id: row.id, text: row.text })))
-        if (settingsResult.data) {
-          const manual = settingsResult.data.manual_bank as { bankName?: string; accountName?: string; accountNumber?: string } | null
-          setStoreSettings((current) => ({
-            ...current,
-            storeName: settingsResult.data.store_name || current.storeName,
-            whatsappNumber: settingsResult.data.whatsapp_number || '',
-            deliveryFee: settingsResult.data.delivery_fee ?? current.deliveryFee,
-            contactEmail: settingsResult.data.contact_email || '',
-            contactPhone: settingsResult.data.contact_phone || '',
-            banner: { ...current.banner, ...(settingsResult.data.banner as Partial<typeof current.banner>) },
-            manualPayment: {
-              ...current.manualPayment,
-              bankName: manual?.bankName || '',
-              accountName: manual?.accountName || '',
-              accountNumber: manual?.accountNumber || '',
-            },
-          }))
-        }
-        setCatalogueError('')
-        setCatalogueLoading(false)
-      } catch {
-        if (!active) return
-        setCatalogueError('Storefront data could not be loaded. Please try again later.')
-        setCatalogueLoading(false)
-      }
-    })()
+    void refreshStorefront()
 
     const loadSession = async () => {
       try {
         const { data, error } = await supabase.auth.getSession()
         if (error) {
           if (active) {
+            setIsAdministrator(false)
             setState((s) => ({ ...s, customer: null }))
             setNotificationsLoading(false)
             setNotificationsError('Your account session could not be verified.')
@@ -227,6 +247,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const session = data.session
         if (!active) return
         if (!session) {
+          setIsAdministrator(false)
           setState((s) => ({ ...s, customer: null }))
           setNotificationRecords([])
           setNotificationsLoading(false)
@@ -241,14 +262,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           .maybeSingle()
 
         if (!active) return
-        if (profileError || !profile || profile.role !== 'customer') {
-          await supabase.auth.signOut()
+        if (profileError || !profile) {
+          setIsAdministrator(false)
           setState((s) => ({ ...s, customer: null }))
           setNotificationRecords([])
           setNotificationsLoading(false)
           setHydrated(true)
           return
         }
+        if (profile.role === 'administrator') {
+          setIsAdministrator(true)
+          setState((s) => ({ ...s, customer: null }))
+          setNotificationRecords([])
+          setNotificationsLoading(false)
+          setHydrated(true)
+          return
+        }
+        if (profile.role !== 'customer') {
+          setIsAdministrator(false)
+          setState((s) => ({ ...s, customer: null }))
+          setNotificationRecords([])
+          setNotificationsLoading(false)
+          setHydrated(true)
+          return
+        }
+        setIsAdministrator(false)
         setState((s) => ({
           ...s,
           customer: {
@@ -293,6 +331,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setHydrated(true)
       } catch {
         if (!active) return
+        setIsAdministrator(false)
         setState((s) => ({ ...s, customer: null }))
         setNotificationRecords([])
         setNotificationsLoading(false)
@@ -302,21 +341,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
 
     setTimeout(() => void loadSession(), 0)
-    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: subscription } = supabase.auth.onAuthStateChange((event, session) => {
       if (!session) {
+        setIsAdministrator(false)
         setState((s) => ({ ...s, customer: null }))
         setNotificationRecords([])
         setNotificationsLoading(false)
         return
       }
-      void loadSession()
+      if (event === 'SIGNED_IN' || event === 'PASSWORD_RECOVERY') setHydrated(false)
+      setTimeout(() => {
+        if (active) void loadSession()
+      }, 0)
     })
+    const onStorefrontUpdated = (event: StorageEvent) => {
+      if (event.key === 'ayos-storefront-updated') void refreshStorefront()
+    }
+    window.addEventListener('storage', onStorefrontUpdated)
 
     return () => {
       active = false
+      window.removeEventListener('storage', onStorefrontUpdated)
       subscription.subscription.unsubscribe()
     }
-  }, [])
+  }, [refreshStorefront])
 
   useEffect(() => {
     if (!hydrated) return
@@ -333,6 +381,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setToasts((t) => [...t, { id, message, tone }])
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3200)
   }, [])
+
+  const refreshStorefrontAndBroadcast = useCallback(async () => {
+    await refreshStorefront()
+    try {
+      localStorage.setItem('ayos-storefront-updated', String(Date.now()))
+    } catch {
+      // Storage may be disabled; the current tab has still refreshed.
+    }
+  }, [refreshStorefront])
 
   const addToCart: StoreValue['addToCart'] = useCallback((productId, opts = {}) => {
     const key = lineKey(productId, opts.size, opts.style)
@@ -424,7 +481,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { full_name: name, phone } },
+      options: {
+        data: { full_name: name, phone },
+        emailRedirectTo: authRedirectUrl('/auth/callback?next=/shop'),
+      },
     })
     if (error) return { ok: false, message: error.message }
 
@@ -443,7 +503,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const supabase = getSupabaseClient()
     if (!supabase) return { ok: false, message: 'Password reset requires a configured Supabase project.' }
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`,
+      redirectTo: authRedirectUrl('/auth/callback?next=/reset-password'),
     })
     return error ? { ok: false, message: error.message } : { ok: true, message: 'Check your email for the secure reset link.' }
   }, [])
@@ -531,11 +591,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }))
     return {
       ...state,
+      isAdministrator,
       hydrated,
       catalogueLoading,
       catalogueError,
       notificationsLoading,
       notificationsError,
+      refreshStorefront: refreshStorefrontAndBroadcast,
       products,
       categories,
       announcements,
@@ -562,7 +624,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       toasts,
       notify,
     }
-  }, [state, hydrated, catalogueLoading, catalogueError, notificationsLoading, notificationsError, products, categories, announcements, storeSettings, notificationRecords, toasts, addToCart, setQuantity, removeLine, clearCart, toggleWishlist, signIn, register, resetPassword, updatePassword, updateCustomer, signOut, markAllRead, notify])
+  }, [state, isAdministrator, hydrated, catalogueLoading, catalogueError, notificationsLoading, notificationsError, products, categories, announcements, storeSettings, notificationRecords, toasts, addToCart, setQuantity, removeLine, clearCart, toggleWishlist, signIn, register, resetPassword, updatePassword, updateCustomer, signOut, markAllRead, notify, refreshStorefrontAndBroadcast])
 
   return (
     <StoreContext.Provider value={value}>

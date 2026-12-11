@@ -1,6 +1,14 @@
 export const SITE_URL = import.meta.env.VITE_SITE_URL
 export const SITE_NAME = "AYO'S WEARS"
 
+export function authRedirectUrl(path: string) {
+  const destination = new URL(path, SITE_URL)
+  if (destination.origin !== new URL(SITE_URL).origin) {
+    throw new Error('Authentication redirects must stay on the configured site origin.')
+  }
+  return destination.toString()
+}
+
 /** Page-level title, description, Open Graph and canonical tags. */
 export function seo({
   title,

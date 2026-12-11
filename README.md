@@ -35,7 +35,7 @@ These instructions are for a new, empty Supabase project. If you already ran any
 
 6. In **Project Settings → API** (the exact menu label can vary), copy the Project URL and the public `anon` key. Add them as `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in your local `.env` and the Vercel project's environment variables.
 7. Copy the `service_role` secret key from the same API settings page into `SUPABASE_SERVICE_ROLE_KEY` in the Vercel server runtime environment only. Set `SUPABASE_URL` there to the Project URL as well. Never put the service-role key in `.env` values prefixed with `VITE_`, browser code, or source control. Do not send keys in chat.
-8. In **Authentication → URL Configuration**, set the Site URL to your actual site origin and add the local and deployed `/reset-password` URLs to the Redirect URLs list. In **Authentication → Providers → Email** (menu wording may vary), choose whether new accounts require email confirmation and configure the email provider/settings needed for that choice.
+8. In **Authentication → URL Configuration**, set the production Site URL to `https://ayos-wears.vercel.app`. Add `https://ayos-wears.vercel.app/auth/callback` and `https://ayos-wears.vercel.app/reset-password` to the Redirect URLs list. Keep the corresponding localhost URLs for local development; temporarily retain the current production host URLs while older emails may still be in users' inboxes. New sign-up and password-recovery links use the same-origin `/auth/callback` route and are restricted to the configured site origin. In **Authentication → Providers → Email** (menu wording may vary), choose whether new accounts require email confirmation and configure the email provider/settings needed for that choice.
 9. Create or confirm the account for `praisejahayodeji@gmail.com` and complete email verification. The administrator migration grants this verified account primary administrator access automatically; do not promote accounts manually in SQL.
 10. Sign in at `/admin/login`; use **Administrators** to invite or revoke other administrators, and add real categories/products, delivery fee and bank-transfer details in Settings. Checkout remains unavailable until required settings and available products exist.
 
@@ -51,15 +51,15 @@ The complete variable names are listed without credentials in [.env.example](.en
 | --- | --- | --- |
 | `VITE_SUPABASE_URL` | Browser build | Yes; public |
 | `VITE_SUPABASE_ANON_KEY` | Browser build | Yes; public key, protected by Supabase RLS |
-| `VITE_SITE_URL` | Browser/SSR build metadata | Optional override for the production canonical origin; public |
+| `VITE_SITE_URL` | Browser/SSR build metadata and auth callback origin | Set to `https://ayos-wears.vercel.app` in Vercel Production; public |
 | `SUPABASE_URL` | Nitro server runtime | Yes |
 | `SUPABASE_SERVICE_ROLE_KEY` | Nitro server runtime only | Yes; secret |
 | `RESEND_API_KEY`, `RESEND_FROM` | Nitro server runtime | Optional; both for email |
 | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ORDER_RECIPIENT`, `WHATSAPP_TEMPLATE_NAME`, `WHATSAPP_TEMPLATE_LANGUAGE` | Nitro server runtime | Optional; configure all for WhatsApp |
 
-Set local values in an ignored `.env` file. Vercel automatically provides `VERCEL_URL` for preview deployments and `VERCEL_PROJECT_PRODUCTION_URL` for production; preview metadata uses the preview hostname. Set `VITE_SITE_URL` in the Vercel Production environment when you need to override the production canonical origin, and leave it unset in Preview. `SUPABASE_SERVICE_ROLE_KEY` and integration credentials must never be exposed to the browser.
+Set local values in an ignored `.env` file. Vercel automatically provides `VERCEL_URL` for preview deployments; preview metadata uses that hostname. Set `VITE_SITE_URL=https://ayos-wears.vercel.app` in the Vercel Production environment, and leave it unset in Preview. `SUPABASE_SERVICE_ROLE_KEY` and integration credentials must never be exposed to the browser.
 
-The `VITE_SITE_URL` value should be an origin such as `https://shop.example.com` (a hostname without a scheme is also accepted). Local development defaults to `http://localhost:3000`. If deploying outside Vercel, configure `VITE_SITE_URL` for that deployment's canonical origin.
+The `VITE_SITE_URL` value should be an origin such as `https://shop.example.com` (a hostname without a scheme is also accepted). Local development defaults to `http://localhost:3000`; Vercel preview builds use their preview hostname. Production builds default to `https://ayos-wears.vercel.app` unless `VITE_SITE_URL` is explicitly set. If deploying outside Vercel, configure `VITE_SITE_URL` for that deployment's canonical origin.
 
 ## Manual payments and orders
 
@@ -93,7 +93,7 @@ NITRO_PRESET=vercel pnpm build
 
 Nitro writes the Vercel Build Output API files to `.vercel/output`; Vercel serves the static client assets and the Nitro Node.js 24 server function from that output. Do not configure this project as a Next.js app or use Next.js image optimization. The Vercel integration uses Supabase Storage image transformations for public product images; bundled and other image URLs remain unchanged, with crop and layout handled by the browser.
 
-In Vercel Project Settings, add the two public `VITE_SUPABASE_*` build variables and the server-only `SUPABASE_*` runtime values. Set `VITE_SITE_URL` only in Production if overriding the canonical domain. Add the optional Resend/WhatsApp values only when those integrations are enabled. `pnpm dev` is the standard local workflow; use `vercel dev` to exercise the Vercel project/runtime configuration locally. Existing `netlify.toml` and `netlify/functions` files are retained for the legacy environment and are not the Vercel deployment path.
+In Vercel Project Settings, add the two public `VITE_SUPABASE_*` build variables and the server-only `SUPABASE_*` runtime values. Set `VITE_SITE_URL=https://ayos-wears.vercel.app` in Production, and leave it unset in Preview so links use each preview deployment. Add the optional Resend/WhatsApp values only when those integrations are enabled. `pnpm dev` is the standard local workflow; use `vercel dev` to exercise the Vercel project/runtime configuration locally. Existing `netlify.toml` and `netlify/functions` files are retained for the legacy environment and are not the Vercel deployment path.
 
 ## Server routes
 

@@ -9,12 +9,11 @@ const isVercelBuild = process.env.NITRO_PRESET === 'vercel' || process.env.VERCE
 
 const config = defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
+  const isProductionBuild = process.env.VERCEL_ENV === 'production'
+    || (!process.env.VERCEL_ENV && (process.env.NITRO_PRESET === 'vercel' || process.env.VERCEL === '1'))
   const candidateSiteUrl = process.env.VERCEL_ENV === 'preview'
     ? process.env.VERCEL_URL || 'http://localhost:3000'
-    : env.VITE_SITE_URL ||
-      process.env.VERCEL_PROJECT_PRODUCTION_URL ||
-      process.env.VERCEL_URL ||
-      'http://localhost:3000'
+    : env.VITE_SITE_URL || (isProductionBuild ? 'https://ayos-wears.vercel.app' : 'http://localhost:3000')
   const siteUrl = new URL(candidateSiteUrl.includes('://') ? candidateSiteUrl : `https://${candidateSiteUrl}`).origin
 
   return {

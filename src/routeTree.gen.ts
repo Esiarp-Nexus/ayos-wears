@@ -29,6 +29,7 @@ import { Route as ApiCreateOrderRouteImport } from './routes/api.create-order'
 import { Route as ApiNotificationsRouteImport } from './routes/api.notifications'
 import { Route as ApiPaymentReviewRouteImport } from './routes/api.payment-review'
 import { Route as ApiSubmitPaymentProofRouteImport } from './routes/api.submit-payment-proof'
+import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as ShopIndexRouteImport } from './routes/shop/index'
 import { Route as ShopCartRouteImport } from './routes/shop/cart'
 import { Route as ShopCatalogueRouteImport } from './routes/shop/catalogue'
@@ -142,6 +143,11 @@ const ApiSubmitPaymentProofRoute = ApiSubmitPaymentProofRouteImport.update({
   path: '/api/submit-payment-proof',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/auth/callback',
+  path: '/auth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ShopIndexRoute = ShopIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -223,6 +229,7 @@ export interface FileRoutesByFullPath {
   '/api/notifications': typeof ApiNotificationsRoute
   '/api/payment-review': typeof ApiPaymentReviewRoute
   '/api/submit-payment-proof': typeof ApiSubmitPaymentProofRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/shop/cart': typeof ShopCartRoute
   '/shop/catalogue': typeof ShopCatalogueRoute
   '/shop/checkout': typeof ShopCheckoutRoute
@@ -255,6 +262,7 @@ export interface FileRoutesByTo {
   '/api/notifications': typeof ApiNotificationsRoute
   '/api/payment-review': typeof ApiPaymentReviewRoute
   '/api/submit-payment-proof': typeof ApiSubmitPaymentProofRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/shop/cart': typeof ShopCartRoute
   '/shop/catalogue': typeof ShopCatalogueRoute
   '/shop/checkout': typeof ShopCheckoutRoute
@@ -290,6 +298,7 @@ export interface FileRoutesById {
   '/api/notifications': typeof ApiNotificationsRoute
   '/api/payment-review': typeof ApiPaymentReviewRoute
   '/api/submit-payment-proof': typeof ApiSubmitPaymentProofRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/shop/cart': typeof ShopCartRoute
   '/shop/catalogue': typeof ShopCatalogueRoute
   '/shop/checkout': typeof ShopCheckoutRoute
@@ -326,6 +335,7 @@ export interface FileRouteTypes {
     | '/api/notifications'
     | '/api/payment-review'
     | '/api/submit-payment-proof'
+    | '/auth/callback'
     | '/shop/cart'
     | '/shop/catalogue'
     | '/shop/checkout'
@@ -358,6 +368,7 @@ export interface FileRouteTypes {
     | '/api/notifications'
     | '/api/payment-review'
     | '/api/submit-payment-proof'
+    | '/auth/callback'
     | '/shop/cart'
     | '/shop/catalogue'
     | '/shop/checkout'
@@ -392,6 +403,7 @@ export interface FileRouteTypes {
     | '/api/notifications'
     | '/api/payment-review'
     | '/api/submit-payment-proof'
+    | '/auth/callback'
     | '/shop/cart'
     | '/shop/catalogue'
     | '/shop/checkout'
@@ -419,6 +431,7 @@ export interface RootRouteChildren {
   ApiNotificationsRoute: typeof ApiNotificationsRoute
   ApiPaymentReviewRoute: typeof ApiPaymentReviewRoute
   ApiSubmitPaymentProofRoute: typeof ApiSubmitPaymentProofRoute
+  AuthCallbackRoute: typeof AuthCallbackRoute
   ApiAdminAdministratorsRoute: typeof ApiAdminAdministratorsRoute
 }
 
@@ -562,6 +575,13 @@ declare module '@tanstack/react-router' {
       path: '/api/submit-payment-proof'
       fullPath: '/api/submit-payment-proof'
       preLoaderRoute: typeof ApiSubmitPaymentProofRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/auth/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/shop/': {
@@ -719,6 +739,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiNotificationsRoute: ApiNotificationsRoute,
   ApiPaymentReviewRoute: ApiPaymentReviewRoute,
   ApiSubmitPaymentProofRoute: ApiSubmitPaymentProofRoute,
+  AuthCallbackRoute: AuthCallbackRoute,
   ApiAdminAdministratorsRoute: ApiAdminAdministratorsRoute,
 }
 export const routeTree = rootRouteImport

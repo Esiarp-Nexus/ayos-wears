@@ -47,6 +47,7 @@ function AdminOverview() {
     ]).then(async ([paid, active, delivered, customers, weekly, latest]) => {
       const failed = [paid, active, delivered, customers, weekly, latest].find((result) => result.error)
       if (failed?.error) {
+        console.error('Failed to load dashboard statistics:', failed.error)
         setError('Dashboard statistics could not be loaded.')
         setLoading(false)
         return
@@ -58,6 +59,7 @@ function AdminOverview() {
         ? await supabase.from('profiles').select('id,full_name').in('id', recentCustomerIds)
         : { data: [], error: null }
       if (profileError) {
+        console.error('Failed to load recent order customer details:', profileError)
         setError('Recent order customer details could not be loaded.')
         setLoading(false)
         return
@@ -90,7 +92,8 @@ function AdminOverview() {
         })),
       })
       setLoading(false)
-    }).catch(() => {
+    }).catch((cause: unknown) => {
+      console.error('Unexpected failure while loading dashboard statistics:', cause)
       setError('Dashboard statistics could not be loaded.')
       setLoading(false)
     })
